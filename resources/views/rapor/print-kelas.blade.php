@@ -120,6 +120,7 @@
         <div class="toolbar-aksi">
             <a href="{{ route('rapor.index', ['kelas_id' => $kelas->id]) }}">{{ __('Kembali') }}</a>
             @if ($lembars->isNotEmpty())
+                <a href="{{ route('rapor.print-kelas.pdf', $kelas) }}">{{ __('Unduh PDF per siswa (ZIP)') }}</a>
                 <button type="button" onclick="window.print()">{{ __('Cetak / Simpan PDF') }}</button>
             @endif
         </div>

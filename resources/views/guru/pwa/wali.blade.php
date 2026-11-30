@@ -108,6 +108,18 @@
                     <i class="fas fa-arrow-up-right-from-square shrink-0 text-slate-400"></i>
                 </a>
 
+                {{-- Unduhan berkas: ledger Excel dan rapor PDF per siswa (ZIP) --}}
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                    <a href="{{ route('rapor.ledger.excel', ['kelas' => $kelas->id, 'tahun_ajaran_id' => $tahunId, 'semester' => $semester]) }}"
+                        class="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-white px-3 text-sm font-semibold text-emerald-700 shadow-sm active:scale-[0.99] dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300">
+                        <i class="fas fa-file-excel text-xs"></i> {{ __('Ledger Excel') }}
+                    </a>
+                    <a href="{{ route('rapor.print-kelas.pdf', $kelas) }}"
+                        class="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-white px-3 text-sm font-semibold text-emerald-700 shadow-sm active:scale-[0.99] dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300">
+                        <i class="fas fa-file-zipper text-xs"></i> {{ __('Rapor PDF (ZIP)') }}
+                    </a>
+                </div>
+
                 <p class="mt-2 flex items-start gap-2 px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                     <i class="fas fa-circle-info mt-0.5 shrink-0"></i>
                     <span>{{ __('Halaman cetak terbuka di tab baru. Di HP, tekan Bagikan → Cetak atau Simpan PDF agar bisa dikirim lewat WhatsApp.') }}</span>

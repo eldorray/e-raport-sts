@@ -33,6 +33,14 @@
                         </button>
                     </form>
                 @endif
+                <a href="{{ route('rapor.ledger.excel', ['kelas' => $kelasCetak->id, 'tahun_ajaran_id' => $tahunId, 'semester' => $semester]) }}"
+                    class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-file-excel text-xs"></i> {{ __('Ledger Excel') }}
+                </a>
+                <a href="{{ route('rapor.print-kelas.pdf', $kelasCetak) }}"
+                    class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-file-zipper text-xs"></i> {{ __('Unduh rapor PDF (ZIP)') }}
+                </a>
                 <a href="{{ route('rapor.print-kelas', $kelasCetak) }}" target="_blank" rel="noopener"
                     class="tombol tombol-aksen gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
                     <i class="fas fa-print text-xs"></i> {{ __('Cetak rapor satu kelas') }} ({{ $kelasCetak->nama }})

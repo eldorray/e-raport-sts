@@ -158,6 +158,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('penilaian/bobot', [PenilaianController::class, 'updateBobot'])->name('penilaian.bobot.update');
         Route::get('rapor', [RaporAdminController::class, 'index'])->name('rapor.index');
         Route::get('rapor/kelas/{kelas}/ledger', [RaporAdminController::class, 'ledger'])->name('rapor.ledger');
+        Route::get('rapor/kelas/{kelas}/ledger/excel', [RaporAdminController::class, 'ledgerExcel'])->name('rapor.ledger.excel');
         Route::get('rapor/absen', [RaporDataController::class, 'absen'])->name('rapor.absen');
         Route::post('rapor/absen', [RaporDataController::class, 'absenStore'])->name('rapor.absen.store');
         Route::get('rapor/prestasi', [RaporDataController::class, 'prestasi'])->name('rapor.prestasi');
@@ -174,6 +175,7 @@ Route::middleware(['auth'])->group(function () {
 
         // [fitur:cetak-kelas] Cetak rapor satu kelas sekaligus
         Route::get('rapor/kelas/{kelas}/cetak', [RaportPrintController::class, 'kelas'])->name('rapor.print-kelas');
+        Route::get('rapor/kelas/{kelas}/pdf', [RaportPrintController::class, 'kelasPdf'])->name('rapor.print-kelas.pdf');
         // [/fitur:cetak-kelas]
 
         // [fitur:kunci-rapor] Kunci (finalisasi) rapor kelas oleh admin atau wali kelas
