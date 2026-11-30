@@ -9,10 +9,20 @@
             <h1 class="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-zinc-900 max-md:text-2xl dark:text-zinc-50">Cetak Rapor Siswa</h1>
         </div>
         @if ($kelasCetak)
-            <a href="{{ route('rapor.print-kelas', $kelasCetak) }}" target="_blank" rel="noopener"
-                class="tombol tombol-aksen gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
-                <i class="fas fa-print text-xs"></i> {{ __('Cetak rapor satu kelas') }} ({{ $kelasCetak->nama }})
-            </a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('rapor.ledger.excel', ['kelas' => $kelasCetak->id, 'tahun_ajaran_id' => $tahunId, 'semester' => $semester]) }}"
+                    class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-file-excel text-xs"></i> {{ __('Ledger Excel') }}
+                </a>
+                <a href="{{ route('rapor.print-kelas.pdf', $kelasCetak) }}"
+                    class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-file-zipper text-xs"></i> {{ __('Unduh rapor PDF (ZIP)') }}
+                </a>
+                <a href="{{ route('rapor.print-kelas', $kelasCetak) }}" target="_blank" rel="noopener"
+                    class="tombol tombol-aksen gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-print text-xs"></i> {{ __('Cetak rapor satu kelas') }} ({{ $kelasCetak->nama }})
+                </a>
+            </div>
         @elseif (! ($isGuru ?? false) && $kelasList->isNotEmpty())
             <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ __('Pilih kelas untuk mencetak rapor seluruh siswanya sekaligus.') }}</p>
         @endif

@@ -88,6 +88,34 @@
             text-align: left;
         }
 
+        .toolbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 8px 14mm 0;
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 13px;
+        }
+
+        .toolbar a,
+        .toolbar button {
+            padding: 6px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: #fff;
+            color: #374151;
+            font: inherit;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        @media print {
+            .toolbar {
+                display: none !important;
+            }
+        }
+
         .watermark {
             position: absolute;
             inset: 0;
@@ -101,6 +129,10 @@
 </head>
 
 <body>
+    <div class="toolbar">
+        <a href="{{ route('rapor.ledger.excel', ['kelas' => $kelas->id, 'tahun_ajaran_id' => $tahunId, 'semester' => $semester]) }}">{{ __('Unduh Excel') }}</a>
+        <button type="button" onclick="window.print()">{{ __('Cetak') }}</button>
+    </div>
     <div class="page">
         @if ($watermarkDataUrl)
             <div class="watermark" style="background-image: url('{{ $watermarkDataUrl }}');"></div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\LedgerKelasExport;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\Mengajar;
@@ -13,6 +14,8 @@ use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Controller untuk mengelola rapor dari sisi admin.
@@ -109,6 +112,51 @@ class RaporAdminController extends Controller
      */
     public function ledger(Request $request, Kelas $kelas): View
     {
+        $data = $this->buildLedgerData($request, $kelas);
+
+        /** @var PrintSetting|null $printSetting */
+        $printSetting = PrintSetting::first();
+        $school = $data['school'];
+
+        return view('rapor.ledger', [
+            ...$data,
+            'printPlace' => $printSetting?->tempat_cetak ?? $school?->city ?? self::DEFAULT_PRINT_PLACE,
+            'printDate' => $printSetting?->tanggal_cetak ?? now(),
+            'watermarkDataUrl' => $this->generateWatermarkDataUrl($printSetting, $school),
+        ]);
+    }
+
+    /**
+     * Mengunduh ledger nilai per kelas sebagai file Excel (.xlsx).
+     *
+     * Data, hak akses, dan konteks tahun ajaran/semester sama persis dengan halaman ledger.
+     */
+    public function ledgerExcel(Request $request, Kelas $kelas): BinaryFileResponse
+    {
+        $data = $this->buildLedgerData($request, $kelas);
+
+        $mapelList = $data['mapels']->map(fn (Mengajar $m) => $m->mataPelajaran)->filter()->values();
+
+        $namaFile = sprintf(
+            'Ledger %s - %s %s.xlsx',
+            $data['kelas']->nama,
+            $data['tahun']?->nama ?? '',
+            ucfirst((string) $data['semester']),
+        );
+
+        return Excel::download(
+            new LedgerKelasExport($data['kelas'], $data['tahun'], (string) $data['semester'], $data['school'], $mapelList, $data['nilai']),
+            $this->sanitizeFilename($namaFile),
+        );
+    }
+
+    /**
+     * Data bersama untuk halaman ledger dan unduhan Excel-nya.
+     *
+     * @return array{kelas: Kelas, tahun: TahunAjaran|null, tahunId: int, semester: string, mapels: \Illuminate\Database\Eloquent\Collection<int, Mengajar>, nilai: array<int, array<string, mixed>>, school: SchoolProfile|null}
+     */
+    private function buildLedgerData(Request $request, Kelas $kelas): array
+    {
         $tahunId = $request->integer('tahun_ajaran_id') ?: session('selected_tahun_ajaran_id');
         $semester = $request->input('semester') ?: session('selected_semester');
 
@@ -116,6 +164,8 @@ class RaporAdminController extends Controller
             abort(422, __('Pilih tahun ajaran dan semester terlebih dahulu.'));
         }
 
+        $tahunId = (int) $tahunId;
+        $semester = (string) $semester;
         $tahun = TahunAjaran::find($tahunId);
 
         $user = $request->user();
@@ -131,24 +181,26 @@ class RaporAdminController extends Controller
 
         /** @var SchoolProfile|null $school */
         $school = SchoolProfile::first();
-        /** @var PrintSetting|null $printSetting */
-        $printSetting = PrintSetting::first();
 
-        $printPlace = $printSetting?->tempat_cetak ?? $school?->city ?? self::DEFAULT_PRINT_PLACE;
-        $printDate = $printSetting?->tanggal_cetak ?? now();
-        $watermarkDataUrl = $this->generateWatermarkDataUrl($printSetting, $school);
-
-        return view('rapor.ledger', [
+        return [
             'kelas' => $kelas,
             'tahun' => $tahun,
+            'tahunId' => $tahunId,
             'semester' => $semester,
             'mapels' => $mapels,
             'nilai' => $nilai,
             'school' => $school,
-            'printPlace' => $printPlace,
-            'printDate' => $printDate,
-            'watermarkDataUrl' => $watermarkDataUrl,
-        ]);
+        ];
+    }
+
+    /**
+     * Membuang karakter yang tidak boleh ada di nama file unduhan.
+     */
+    private function sanitizeFilename(string $nama): string
+    {
+        $bersih = preg_replace('/[\\\\\/:*?"<>|]+/', '-', $nama) ?? $nama;
+
+        return trim((string) preg_replace('/\s+/', ' ', $bersih));
     }
 
     /**

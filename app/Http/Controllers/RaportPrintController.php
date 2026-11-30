@@ -14,8 +14,11 @@ use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\GradeDescriptorService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use ZipArchive;
 
 /**
  * Controller untuk mencetak rapor siswa.
@@ -91,15 +94,86 @@ class RaportPrintController extends Controller
     /**
      * Menampilkan halaman cetak rapor seluruh siswa aktif dalam satu kelas.
      *
-     * Konteks tahun ajaran & semester diambil dari kelas itu sendiri (bukan dari
-     * query string). Metadata rapor hanya dibaca, tidak dibuat, agar pratinjau
-     * tidak meninggalkan baris RaporMetadata.
-     *
      * @param  Request  $request  HTTP request
      * @param  Kelas  $kelas  Instance kelas dari route model binding
      * @return View Halaman cetak rapor satu kelas
      */
     public function kelas(Request $request, Kelas $kelas): View
+    {
+        return view('rapor.print-kelas', $this->buildKelasData($request, $kelas));
+    }
+
+    /**
+     * Mengunduh rapor seluruh siswa aktif satu kelas sebagai file ZIP berisi satu PDF per siswa.
+     *
+     * Data, hak akses, dan konteks tahun ajaran/semester sama dengan kelas(). Cocok untuk
+     * mengirim rapor digital ke orang tua satu per satu.
+     */
+    public function kelasPdf(Request $request, Kelas $kelas): BinaryFileResponse|\Illuminate\Http\RedirectResponse
+    {
+        $data = $this->buildKelasData($request, $kelas);
+
+        if ($data['lembars']->isEmpty()) {
+            return redirect()->back()->with('error', __('Belum ada siswa aktif di kelas ini.'));
+        }
+
+        // Satu PDF per siswa bisa memakan waktu untuk kelas besar
+        @set_time_limit(300);
+
+        $shared = [
+            'school' => $data['school'],
+            'kelas' => $data['kelas'],
+            'wali' => $data['wali'],
+            'tahun' => $data['tahun'],
+            'semester' => $data['semester'],
+            'printPlace' => $data['printPlace'],
+            'namaYayasan' => $data['namaYayasan'],
+            'watermarkText' => $this->resolveWatermarkText(PrintSetting::first(), $data['school']),
+            'logoKiri' => $this->imageDataUri($data['school']?->logo ? storage_path('app/public/'.$data['school']->logo) : null),
+            'logoKanan' => $this->imageDataUri($data['school']?->logo_right
+                ? storage_path('app/public/'.$data['school']->logo_right)
+                : public_path('images/logo-kemenag.png')),
+        ];
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'rapor-kelas-');
+        $zip = new ZipArchive;
+
+        if ($zipPath === false || $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            abort(500, __('Gagal membuat file ZIP rapor.'));
+        }
+
+        foreach ($data['lembars']->values() as $i => $lembar) {
+            $pdf = Pdf::loadView('rapor.pdf', [...$shared, ...$lembar])
+                // F4 / folio 210 x 330 mm, sama dengan @page cetak rapor
+                ->setPaper([0, 0, 595.28, 935.43]);
+
+            $namaPdf = sprintf('%02d - %s.pdf', $i + 1, $this->sanitizeFilename($lembar['siswa']->nama));
+            $zip->addFromString($namaPdf, $pdf->output());
+        }
+
+        $zip->close();
+
+        $namaZip = $this->sanitizeFilename(sprintf(
+            'Rapor %s - %s %s.zip',
+            $data['kelas']->nama,
+            $data['tahun']->nama ?? '',
+            ucfirst($data['semester']),
+        ));
+
+        return response()->download($zipPath, $namaZip, ['Content-Type' => 'application/zip'])
+            ->deleteFileAfterSend();
+    }
+
+    /**
+     * Data bersama untuk cetak rapor satu kelas (HTML) dan unduhan PDF-nya.
+     *
+     * Konteks tahun ajaran & semester diambil dari kelas itu sendiri (bukan dari
+     * query string). Metadata rapor hanya dibaca, tidak dibuat, agar pratinjau
+     * tidak meninggalkan baris RaporMetadata.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildKelasData(Request $request, Kelas $kelas): array
     {
         $this->authorizeKelasAccess($request->user(), $kelas);
 
@@ -150,7 +224,7 @@ class RaportPrintController extends Controller
             $gradeService,
         ));
 
-        return view('rapor.print-kelas', [
+        return [
             'school' => $school,
             'kelas' => $kelas,
             'wali' => $wali,
@@ -160,7 +234,35 @@ class RaportPrintController extends Controller
             'printPlace' => $this->resolvePrintPlace($printSetting, $school),
             'watermarkDataUrl' => $this->buildWatermarkDataUrl($printSetting, $school),
             'namaYayasan' => $printSetting?->nama_yayasan,
-        ]);
+        ];
+    }
+
+    /**
+     * Membuang karakter yang tidak boleh ada di nama file unduhan.
+     */
+    private function sanitizeFilename(string $nama): string
+    {
+        $bersih = preg_replace('/[\\\\\/:*?"<>|]+/', '-', $nama) ?? $nama;
+
+        return trim((string) preg_replace('/\s+/', ' ', $bersih));
+    }
+
+    /**
+     * Gambar lokal sebagai data URI agar Dompdf tidak perlu mengambil URL (tanpa akses jaringan/chroot).
+     */
+    private function imageDataUri(?string $path): ?string
+    {
+        if (! $path || ! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
+        $mime = mime_content_type($path) ?: 'image/png';
+
+        if (! str_starts_with($mime, 'image/')) {
+            return null;
+        }
+
+        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
     }
 
     /**
@@ -388,16 +490,7 @@ class RaportPrintController extends Controller
      */
     private function buildWatermarkDataUrl(?PrintSetting $printSetting, ?SchoolProfile $school): ?string
     {
-        $watermarkText = null;
-
-        if ($printSetting) {
-            $watermarkText = trim((string) $printSetting->watermark);
-            if ($watermarkText === '') {
-                $watermarkText = null;
-            }
-        } else {
-            $watermarkText = $school?->name ?: 'MI Daarul Hikmah';
-        }
+        $watermarkText = $this->resolveWatermarkText($printSetting, $school);
 
         if (! $watermarkText) {
             return null;
@@ -409,5 +502,19 @@ class RaportPrintController extends Controller
         );
 
         return 'data:image/svg+xml,'.rawurlencode($svg);
+    }
+
+    /**
+     * Teks watermark: dari pengaturan cetak (boleh dikosongkan), atau nama sekolah bila belum ada pengaturan.
+     */
+    private function resolveWatermarkText(?PrintSetting $printSetting, ?SchoolProfile $school): ?string
+    {
+        if ($printSetting) {
+            $watermarkText = trim((string) $printSetting->watermark);
+
+            return $watermarkText === '' ? null : $watermarkText;
+        }
+
+        return $school?->name ?: 'MI Daarul Hikmah';
     }
 }
