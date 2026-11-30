@@ -76,6 +76,105 @@ final class PenyimpananNilaiService
     }
 
     /**
+     * Bobot Sumatif/STS yang berlaku untuk nilai sebuah jadwal mengajar.
+     *
+     * Bobot disimpan ke jadwal (snapshot) setiap kali nilai disimpan, sehingga
+     * rapor semester lalu tidak ikut berubah ketika guru mengganti bobot di
+     * akunnya atau guru pengampunya diganti. Bobot akun guru hanya dipakai
+     * bila jadwal belum pernah menyimpan bobot (data lama).
+     *
+     * @param  Mengajar|null  $mengajar  Jadwal mengajar pemilik nilai
+     * @param  User|null  $cadangan  User guru untuk cadangan bila jadwal tidak ada
+     * @return array{sumatif: float, sts: float}
+     */
+    public function bobotMengajar(?Mengajar $mengajar, ?User $cadangan = null): array
+    {
+        if ($mengajar !== null && $mengajar->bobot_sumatif !== null && $mengajar->bobot_sts !== null) {
+            return [
+                'sumatif' => (float) $mengajar->bobot_sumatif,
+                'sts' => (float) $mengajar->bobot_sts,
+            ];
+        }
+
+        return $this->bobotGuru($mengajar?->guru?->user ?? $cadangan);
+    }
+
+    /**
+     * Bobot untuk form koreksi admin.
+     *
+     * Jadwal yang sudah punya nilai memakai bobot snapshot-nya, supaya koreksi
+     * tidak diam-diam mengganti bobot rapor dengan bobot terkini akun guru.
+     * Jadwal yang belum pernah dinilai belum punya snapshot (kolomnya hanya
+     * berisi nilai bawaan), jadi memakai bobot akun guru seperti form guru.
+     *
+     * @return array{sumatif: float, sts: float}
+     */
+    public function bobotKoreksi(Mengajar $mengajar): array
+    {
+        $sudahDinilai = Penilaian::where('mengajar_id', $mengajar->id)->exists();
+
+        return $sudahDinilai
+            ? $this->bobotMengajar($mengajar)
+            : $this->bobotGuru($mengajar->guru?->user);
+    }
+
+    /**
+     * Memindahkan baris nilai sebuah jadwal ke guru pengampunya saat ini.
+     *
+     * Dipanggil setelah guru pengampu jadwal diganti, supaya guru baru
+     * melanjutkan baris nilai yang sudah ada alih-alih membuat baris kedua.
+     * Bila guru baru sudah punya baris untuk siswa yang sama, baris lama
+     * dibiarkan apa adanya (tidak ada nilai yang ditimpa atau dihapus) dan
+     * rapor/ledger memilih salah satunya lewat Penilaian::prioritasCetak().
+     *
+     * @return int Jumlah baris yang dipindahkan
+     */
+    public function pindahkanKeGuruPengampu(Mengajar $mengajar): int
+    {
+        if ($mengajar->guru_id === null) {
+            return 0;
+        }
+
+        $guruId = (int) $mengajar->guru_id;
+
+        return DB::transaction(function () use ($mengajar, $guruId): int {
+            $kunci = fn (Penilaian $n): string => implode('|', [
+                $n->tahun_ajaran_id, $n->semester, $n->kelas_id, $n->siswa_id, $n->mata_pelajaran_id,
+            ]);
+
+            $terpakai = Penilaian::where('mengajar_id', $mengajar->id)
+                ->where('guru_id', $guruId)
+                ->get()
+                ->mapWithKeys(fn (Penilaian $n): array => [$kunci($n) => true]);
+
+            $barisLama = Penilaian::where('mengajar_id', $mengajar->id)
+                ->where('guru_id', '!=', $guruId)
+                ->get()
+                ->sortByDesc(fn (Penilaian $n): array => Penilaian::prioritasCetak($n));
+
+            $dipindah = 0;
+
+            foreach ($barisLama as $baris) {
+                $k = $kunci($baris);
+
+                if ($terpakai->has($k)) {
+                    continue;
+                }
+
+                // Pertahankan updated_at agar urutan "perubahan terbaru" tidak bergeser
+                $baris->timestamps = false;
+                $baris->guru_id = $guruId;
+                $baris->save();
+
+                $terpakai->put($k, true);
+                $dipindah++;
+            }
+
+            return $dipindah;
+        });
+    }
+
+    /**
      * Apakah total bobot Sumatif + STS sudah 100%.
      */
     public function bobotValid(float $bobotSumatif, float $bobotSts): bool

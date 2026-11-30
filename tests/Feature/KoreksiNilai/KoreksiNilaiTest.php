@@ -111,8 +111,12 @@ it('menampilkan daftar kelas beserta mapel, guru, dan progres nilai lengkap', fu
         ->assertDontSee('Bahasa Arab');
 });
 
-it('menampilkan form koreksi dengan nama guru dan bobot milik guru', function () {
+it('menampilkan form koreksi dengan nama guru dan bobot snapshot jadwal', function () {
     ($this->nilaiGuru)($this->siswas[0], 80, 70);
+    // Bobot 60/40 tersimpan di jadwal saat nilai disimpan; akun guru sudah
+    // berganti bobot sesudahnya dan tidak boleh mengubah nilai rapor lama.
+    $this->mengajar->update(['bobot_sumatif' => 60, 'bobot_sts' => 40]);
+    $this->userGuru->update(['bobot_sumatif' => 30, 'bobot_sts' => 70]);
 
     $this->actingAs($this->admin)
         ->withSession($this->sesi)
@@ -126,7 +130,7 @@ it('menampilkan form koreksi dengan nama guru dan bobot milik guru', function ()
         ->assertSee('value="80"', false)
         ->assertSee('value="70"', false)
         ->assertSee('value="Thaharah"', false)
-        // Bobot guru 60/40, bukan bobot admin: 80*0.6 + 70*0.4 = 76
+        // Bobot jadwal 60/40, bukan bobot akun guru/admin: 80*0.6 + 70*0.4 = 76
         ->assertSee('60%')
         ->assertSee('40%')
         ->assertSee('data-nilai-akhir>76<', false);
