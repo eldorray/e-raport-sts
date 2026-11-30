@@ -73,6 +73,24 @@ class Penilaian extends Model
     ];
 
     /**
+     * Kunci urutan untuk memilih satu baris bila ada beberapa baris nilai
+     * untuk siswa dan mapel yang sama (mis. sisa pergantian guru).
+     *
+     * Urutkan menurun: baris terlengkap dulu, lalu perubahan terbaru. Dipakai
+     * oleh cetak rapor dan ledger agar keduanya selalu memilih baris yang sama.
+     *
+     * @return array{int, int, int}
+     */
+    public static function prioritasCetak(self $n): array
+    {
+        return [
+            (int) ($n->nilai_sumatif !== null) + (int) ($n->nilai_sts !== null),
+            $n->updated_at?->getTimestamp() ?? 0,
+            (int) $n->id,
+        ];
+    }
+
+    /**
      * Mendapatkan tahun ajaran penilaian.
      *
      * @return BelongsTo<TahunAjaran, $this>

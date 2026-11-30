@@ -6,6 +6,7 @@ use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\Mengajar;
+use App\Models\Penilaian;
 use App\Models\TahunAjaran;
 use App\Services\PenghapusanDataService;
 use Illuminate\Http\RedirectResponse;
@@ -159,7 +160,19 @@ class MengajarController extends Controller
     {
         $data = $this->validatedData($request, $mengajar->tahun_ajaran_id, $mengajar->semester);
 
-        $mengajar->update($data);
+        $pindahKelasAtauMapel = (int) $data['kelas_id'] !== (int) $mengajar->kelas_id
+            || (int) $data['mata_pelajaran_id'] !== (int) $mengajar->mata_pelajaran_id;
+
+        // Baris nilai menyimpan kelas & mapel jadwal saat dinilai. Memindah
+        // jadwal yang sudah bernilai membuat rapor dan ledger tidak cocok.
+        if ($pindahKelasAtauMapel && Penilaian::where('mengajar_id', $mengajar->id)->exists()) {
+            return back()->withErrors([
+                'mengajar' => __('Kelas atau mata pelajaran jadwal ini tidak bisa diubah karena sudah ada nilainya. Ganti guru pengampu saja, atau buat jadwal baru untuk kelas/mapel lain.'),
+            ]);
+        }
+
+        // Pergantian guru memindahkan baris nilai lewat event Mengajar::updated
+        DB::transaction(fn () => $mengajar->update($data));
 
         return back()->with('status', __('Jadwal mengajar diperbarui.'));
     }

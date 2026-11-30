@@ -14,6 +14,7 @@ use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\GradeDescriptorService;
+use App\Services\PenyimpananNilaiService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -60,6 +61,7 @@ class RaportPrintController extends Controller
             ->where('tahun_ajaran_id', $tahunId)
             ->where('semester', $semester)
             ->get();
+        $ekskul = $this->satuBarisPerEkskul($ekskul);
 
         $meta = $this->getOrCreateMetadata($tahunId, $semester, $siswa->id, $kelas->id, $wali?->id);
         $prestasi = collect($meta->prestasi ?? [])->values()->take(3);
@@ -136,7 +138,8 @@ class RaportPrintController extends Controller
             ->where('semester', $semester)
             ->whereIn('siswa_id', $siswaIds)
             ->get()
-            ->groupBy('siswa_id');
+            ->groupBy('siswa_id')
+            ->map(fn (\Illuminate\Support\Collection $baris) => $this->satuBarisPerEkskul($baris));
 
         $gradeService = new GradeDescriptorService;
 
@@ -186,6 +189,29 @@ class RaportPrintController extends Controller
             'prestasi' => collect($meta->prestasi ?? [])->values()->take(3),
             'raporDate' => $this->resolveRaporDate($printSetting, $meta),
         ];
+    }
+
+    /**
+     * Satu baris per ekskul untuk seorang siswa.
+     *
+     * Pergantian pembina dapat menyisakan dua baris untuk ekskul yang sama
+     * (satu milik pembina lama, satu milik pembina baru). Cetak baris yang
+     * sudah berisi nilai/catatan, lalu yang terbaru diubah.
+     *
+     * @param  \Illuminate\Support\Collection<int, EkskulPenilaian>  $ekskul
+     * @return \Illuminate\Support\Collection<int, EkskulPenilaian>
+     */
+    private function satuBarisPerEkskul(\Illuminate\Support\Collection $ekskul): \Illuminate\Support\Collection
+    {
+        return $ekskul
+            ->sortByDesc(fn (EkskulPenilaian $e): array => [
+                (int) ($e->nilai !== null) + (int) (trim((string) $e->catatan) !== ''),
+                $e->updated_at?->getTimestamp() ?? 0,
+                (int) $e->id,
+            ])
+            ->unique('ekskul_id')
+            ->sortBy('id')
+            ->values();
     }
 
     /**
@@ -284,23 +310,23 @@ class RaportPrintController extends Controller
         string $semester,
         GradeDescriptorService $gradeService
     ): \Illuminate\Support\Collection {
-        return Penilaian::with(['mataPelajaran', 'guru.user'])
+        $penyimpanan = app(PenyimpananNilaiService::class);
+
+        return Penilaian::with(['mataPelajaran', 'guru.user', 'mengajar.guru.user'])
             ->where('siswa_id', $siswaId)
             ->where('tahun_ajaran_id', $tahunId)
             ->where('semester', $semester)
             ->get()
             // Pergantian guru dapat menyisakan beberapa penilaian untuk mapel
-            // yang sama. Cetak satu baris: terlengkap, lalu perubahan terbaru.
-            ->sortByDesc(fn (Penilaian $n) => [
-                (int) ($n->nilai_sumatif !== null) + (int) ($n->nilai_sts !== null),
-                $n->updated_at?->getTimestamp() ?? 0,
-                $n->id,
-            ])
+            // yang sama. Cetak satu baris: terlengkap, lalu perubahan terbaru
+            // (aturan yang sama dengan ledger).
+            ->sortByDesc(fn (Penilaian $n): array => Penilaian::prioritasCetak($n))
             ->unique('mata_pelajaran_id')
-            ->map(function ($n) use ($gradeService) {
-                $guruUser = $n->guru?->user;
-                $bobotSumatif = $guruUser?->bobot_sumatif;
-                $bobotSts = $guruUser?->bobot_sts;
+            ->map(function ($n) use ($gradeService, $penyimpanan) {
+                // Bobot snapshot milik jadwal, bukan bobot terkini akun guru
+                $bobot = $penyimpanan->bobotMengajar($n->mengajar, $n->guru?->user);
+                $bobotSumatif = $bobot['sumatif'];
+                $bobotSts = $bobot['sts'];
 
                 $result = $gradeService->calculateWithDescriptor(
                     $n->nilai_sumatif,
