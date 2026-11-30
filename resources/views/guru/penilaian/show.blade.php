@@ -31,7 +31,9 @@
         </div>
     @endif
 
-    @if (!$canEdit)
+    <x-kunci-rapor-banner :kunci="$kunciRapor ?? null" />
+
+    @if (!$canEdit && empty($kunciRapor))
         <div class="mb-4 rounded-2xl bg-amber-100 p-4 dark:bg-amber-900/30">
             <div class="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-300">
                 <i class="fas fa-exclamation-triangle"></i>

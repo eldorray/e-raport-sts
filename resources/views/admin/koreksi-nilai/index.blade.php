@@ -58,7 +58,15 @@
                         class="kartu min-w-0">
                         <header
                             class="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-                            <h2 class="text-base font-semibold text-zinc-800 dark:text-zinc-100">{{ $kelas->nama }}</h2>
+                            <h2 class="flex items-center gap-2 text-base font-semibold text-zinc-800 dark:text-zinc-100">
+                                {{ $kelas->nama }}
+                                @if (($kelasTerkunci ?? collect())->contains($kelas->id))
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-100"
+                                        title="{{ __('Rapor kelas ini sudah dikunci (final).') }}">
+                                        <i class="fas fa-lock text-[10px]" aria-hidden="true"></i> {{ __('Final') }}
+                                    </span>
+                                @endif
+                            </h2>
                             <span class="text-xs text-zinc-600 dark:text-zinc-400">
                                 {{ __(':jumlah siswa', ['jumlah' => $totalSiswa]) }}
                             </span>

@@ -8,6 +8,7 @@ use App\Models\Penilaian;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Services\GradeDescriptorService;
+use App\Services\KunciRaporService;
 use App\Services\PenyimpananNilaiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -100,7 +101,8 @@ class PenilaianController extends Controller
         // Check if tahun ajaran is active (guru can only edit on active tahun ajaran)
         /** @var TahunAjaran|null $tahunAjaran */
         $tahunAjaran = TahunAjaran::find($tahunId);
-        $canEdit = $tahunAjaran && $tahunAjaran->is_active;
+        $kunciRapor = app(KunciRaporService::class)->kunci((int) $mengajar->kelas_id, (int) $tahunId, $semester);
+        $canEdit = $tahunAjaran && $tahunAjaran->is_active && $kunciRapor === null;
 
         return view('guru.penilaian.show', [
             'mengajar' => $mengajar,
@@ -111,6 +113,7 @@ class PenilaianController extends Controller
             'bobotSumatif' => $bobotSumatif,
             'bobotSts' => $bobotSts,
             'canEdit' => $canEdit,
+            'kunciRapor' => $kunciRapor,
             'gradeService' => new GradeDescriptorService,
         ]);
     }
@@ -154,6 +157,12 @@ class PenilaianController extends Controller
         if (! $tahunAjaran || ! $tahunAjaran->is_active) {
             return back()
                 ->withErrors(['tahun_ajaran' => __('Tidak dapat menyimpan data pada tahun ajaran yang tidak aktif.')])
+                ->withInput();
+        }
+
+        if (app(KunciRaporService::class)->terkunci((int) $mengajar->kelas_id, (int) $tahunId, (string) $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)])
                 ->withInput();
         }
 
@@ -348,6 +357,10 @@ class PenilaianController extends Controller
         $tahunAjaran = TahunAjaran::find($tahunId);
         if (! $tahunAjaran || ! $tahunAjaran->is_active) {
             return back()->withErrors(['tahun_ajaran' => __('Tidak dapat mereset data pada tahun ajaran yang tidak aktif.')]);
+        }
+
+        if (app(KunciRaporService::class)->terkunci((int) $mengajar->kelas_id, (int) $tahunId, (string) $semester)) {
+            return back()->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)]);
         }
 
         // Hapus semua penilaian untuk mengajar ini pada semester/tahun yang dipilih

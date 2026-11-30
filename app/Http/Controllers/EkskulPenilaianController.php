@@ -7,6 +7,7 @@ use App\Models\EkskulPenilaian;
 use App\Models\Guru;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,8 @@ class EkskulPenilaianController extends Controller
             'tahunAjaran' => $tahunAjaran,
             'semester' => $semester,
             'canEdit' => $canEdit,
+            // Peserta dari kelas yang rapornya sudah dikunci: nilainya hanya bisa dilihat
+            'siswaTerkunci' => app(KunciRaporService::class)->siswaTerkunci($selectedIds, $tahunId ? (int) $tahunId : null, $semester),
         ]);
     }
 
@@ -110,6 +113,7 @@ class EkskulPenilaianController extends Controller
         }
 
         $action = $request->input('action', 'save');
+        $kunciRapor = app(KunciRaporService::class);
 
         if ($action === 'add') {
             $data = $request->validate([
@@ -118,6 +122,13 @@ class EkskulPenilaianController extends Controller
             ], [
                 'siswa_ids.*.exists' => __('Siswa yang dipilih tidak terdaftar pada tahun ajaran yang sedang dipilih.'),
             ]);
+
+            $terkunci = $kunciRapor->siswaTerkunci($data['siswa_ids'], (int) $tahunId, (string) $semester);
+            $data['siswa_ids'] = array_values(array_filter($data['siswa_ids'], fn ($id) => ! $terkunci->contains((int) $id)));
+
+            if ($data['siswa_ids'] === []) {
+                return back()->withErrors(['kunci_rapor' => __('Siswa yang dipilih berada di kelas yang rapornya sudah dikunci (final).')]);
+            }
 
             DB::transaction(function () use ($data, $ekskul, $guru, $tahunId, $semester) {
                 foreach ($data['siswa_ids'] as $siswaId) {
@@ -133,13 +144,17 @@ class EkskulPenilaianController extends Controller
                 }
             });
 
-            return back()->with('status', __('Siswa ditambahkan ke penilaian ekskul.'));
+            return back()->with('status', __('Siswa ditambahkan ke penilaian ekskul.').$this->pesanDilewati($terkunci->count()));
         }
 
         if ($action === 'remove') {
             $data = $request->validate([
                 'siswa_id' => ['required', 'exists:siswas,id'],
             ]);
+
+            if ($kunciRapor->siswaTerkunci([$data['siswa_id']], (int) $tahunId, (string) $semester)->isNotEmpty()) {
+                return back()->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)]);
+            }
 
             EkskulPenilaian::where('ekskul_id', $ekskul->id)
                 ->where('tahun_ajaran_id', $tahunId)
@@ -162,6 +177,18 @@ class EkskulPenilaianController extends Controller
         // Hanya terima nilai/catatan untuk siswa yang sudah menjadi peserta ekskul ini
         $peserta = $this->barisPeserta($ekskul, $guru, (int) $tahunId, (string) $semester);
 
+        $siswaIds = array_values(array_filter(
+            array_unique(array_merge(array_keys($nilaiPayload), array_keys($catatanPayload))),
+            fn ($siswaId) => $peserta->has((int) $siswaId)
+        ));
+
+        // Siswa dari kelas yang rapornya sudah dikunci dilewati (ekskul lintas kelas)
+        $terkunci = $kunciRapor->siswaTerkunci($siswaIds, (int) $tahunId, (string) $semester);
+        $peserta = $peserta->filter(
+            fn (EkskulPenilaian $baris, int $siswaId): bool => in_array($siswaId, array_map('intval', $siswaIds), true)
+                && ! $terkunci->contains($siswaId)
+        );
+
         DB::transaction(function () use ($peserta, $nilaiPayload, $catatanPayload) {
             foreach ($peserta as $siswaId => $record) {
                 if (array_key_exists($siswaId, $nilaiPayload)) {
@@ -176,7 +203,17 @@ class EkskulPenilaianController extends Controller
             }
         });
 
-        return back()->with('status', __('Penilaian ekskul disimpan.'));
+        return back()->with('status', __('Penilaian ekskul disimpan.').$this->pesanDilewati($terkunci->count()));
+    }
+
+    /**
+     * Keterangan tambahan bila ada siswa yang dilewati karena rapor kelasnya terkunci.
+     */
+    private function pesanDilewati(int $jumlah): string
+    {
+        return $jumlah > 0
+            ? ' '.__(':jumlah siswa dilewati karena rapor kelasnya sudah dikunci.', ['jumlah' => $jumlah])
+            : '';
     }
 
     /**
