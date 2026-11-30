@@ -8,6 +8,7 @@ use App\Http\Controllers\EkskulPenilaianController;
 use App\Http\Controllers\GuruController;
 use App\Http\Controllers\KelasController;
 use App\Http\Controllers\KoreksiNilaiController;
+use App\Http\Controllers\KunciRaporController;
 use App\Http\Controllers\MataPelajaranController;
 use App\Http\Controllers\MengajarController;
 use App\Http\Controllers\MengajarTahfidzController;
@@ -138,6 +139,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('koreksi-nilai/{mengajar}', [KoreksiNilaiController::class, 'store'])->name('koreksi-nilai.store');
         // [/fitur:koreksi-nilai]
 
+        // [fitur:kunci-rapor] Buka kunci rapor kelas hanya oleh admin
+        Route::delete('rapor/kelas/{kelas}/kunci', [KunciRaporController::class, 'destroy'])->name('rapor.kunci.destroy');
+        // [/fitur:kunci-rapor]
+
         // [fitur:pwa-admin] Aplikasi admin (PWA, mobile-first)
         Route::prefix('admin-app')->name('admin.pwa.')->middleware(TandaiModeAplikasi::class)->group(function () {
             Route::get('/', [PwaAdminController::class, 'beranda'])->name('beranda');
@@ -170,6 +175,10 @@ Route::middleware(['auth'])->group(function () {
         // [fitur:cetak-kelas] Cetak rapor satu kelas sekaligus
         Route::get('rapor/kelas/{kelas}/cetak', [RaportPrintController::class, 'kelas'])->name('rapor.print-kelas');
         // [/fitur:cetak-kelas]
+
+        // [fitur:kunci-rapor] Kunci (finalisasi) rapor kelas oleh admin atau wali kelas
+        Route::post('rapor/kelas/{kelas}/kunci', [KunciRaporController::class, 'store'])->name('rapor.kunci.store');
+        // [/fitur:kunci-rapor]
 
         // Route dengan parameter dinamis harus di akhir
         Route::get('rapor/{siswa}', [RaportPrintController::class, 'show'])->whereNumber('siswa')->name('rapor.print');

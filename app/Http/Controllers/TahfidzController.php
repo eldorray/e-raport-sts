@@ -8,6 +8,7 @@ use App\Models\MengajarTahfidz;
 use App\Models\Siswa;
 use App\Models\TahfidzPenilaian;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -99,8 +100,11 @@ class TahfidzController extends Controller
         /** @var \App\Models\TahunAjaran|null $tahunAjaran */
         $tahunAjaran = TahunAjaran::find($tahunId);
         $canEdit = $isAdmin || ($tahunAjaran && $tahunAjaran->is_active);
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelasId ? (int) $kelasId : null, (int) $tahunId, (string) $semester);
+        $canEdit = $canEdit && $kunciRapor === null;
 
         return view('tahfidz.index', compact(
+            'kunciRapor',
             'kelasList',
             'siswas',
             'selectedKelas',
@@ -161,8 +165,11 @@ class TahfidzController extends Controller
         /** @var \App\Models\TahunAjaran|null $tahunAjaran */
         $tahunAjaran = TahunAjaran::find($tahunId);
         $canEdit = $isAdmin || ($tahunAjaran && $tahunAjaran->is_active);
+        $kunciRapor = app(KunciRaporService::class)->kunci((int) $siswa->kelas_id, (int) $tahunId, (string) $semester);
+        $canEdit = $canEdit && $kunciRapor === null;
 
         return view('tahfidz.input', compact(
+            'kunciRapor',
             'siswa',
             'penilaian',
             'pembimbingList',
@@ -190,6 +197,12 @@ class TahfidzController extends Controller
 
         // Authorize access
         $this->authorizeAccess($request, $siswa, $tahunId, $semester);
+
+        if (app(KunciRaporService::class)->terkunci((int) $siswa->kelas_id, (int) $tahunId, (string) $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)])
+                ->withInput();
+        }
 
         // Block guru from editing inactive tahun ajaran
         $user = $request->user();
@@ -265,6 +278,10 @@ class TahfidzController extends Controller
 
         // Authorize access
         $this->authorizeAccess($request, $siswa, $tahunId, $semester);
+
+        if (app(KunciRaporService::class)->terkunci((int) $siswa->kelas_id, (int) $tahunId, (string) $semester)) {
+            return back()->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)]);
+        }
 
         // Block guru from resetting inactive tahun ajaran
         $user = $request->user();

@@ -48,7 +48,9 @@
             </div>
         </section>
 
-        @if (! $canEdit)
+        <x-kunci-rapor-banner :kunci="$kunciRapor ?? null" class="mb-3" />
+
+        @if (! $canEdit && empty($kunciRapor))
             <div
                 class="mb-3 flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                 <i class="fas fa-lock"></i>
