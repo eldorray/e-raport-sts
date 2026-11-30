@@ -6,6 +6,7 @@ use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\RaporMetadata;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -151,7 +152,10 @@ class RaporDataController extends Controller
             }
         }
 
-        return view('rapor.absen', compact('kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'absen', 'canEdit'));
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelas?->id, (int) $tahunId, (string) $semester);
+        $canEdit = $canEdit && $kunciRapor === null;
+
+        return view('rapor.absen', compact('kunciRapor', 'kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'absen', 'canEdit'));
     }
 
     public function absenStore(Request $request): RedirectResponse
@@ -185,6 +189,12 @@ class RaporDataController extends Controller
 
         if ($this->isKonteksBerubah($request, $kelas, $tahunId, $semester)) {
             return $this->konteksBerubahResponse();
+        }
+
+        if (app(KunciRaporService::class)->terkunci((int) $kelas->id, (int) $tahunId, (string) $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)])
+                ->withInput();
         }
 
         $waliId = $kelas->guru_id;
@@ -248,7 +258,10 @@ class RaporDataController extends Controller
             }
         }
 
-        return view('rapor.prestasi', compact('kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'prestasi', 'canEdit'));
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelas?->id, (int) $tahunId, (string) $semester);
+        $canEdit = $canEdit && $kunciRapor === null;
+
+        return view('rapor.prestasi', compact('kunciRapor', 'kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'prestasi', 'canEdit'));
     }
 
     public function prestasiStore(Request $request): RedirectResponse
@@ -280,6 +293,12 @@ class RaporDataController extends Controller
 
         if ($this->isKonteksBerubah($request, $kelas, $tahunId, $semester)) {
             return $this->konteksBerubahResponse();
+        }
+
+        if (app(KunciRaporService::class)->terkunci((int) $kelas->id, (int) $tahunId, (string) $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)])
+                ->withInput();
         }
 
         $waliId = $kelas->guru_id;
@@ -343,7 +362,10 @@ class RaporDataController extends Controller
             }
         }
 
-        return view('rapor.catatan', compact('kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'catatan', 'canEdit'));
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelas?->id, (int) $tahunId, (string) $semester);
+        $canEdit = $canEdit && $kunciRapor === null;
+
+        return view('rapor.catatan', compact('kunciRapor', 'kelasList', 'kelas', 'kelasId', 'tahunId', 'semester', 'tahun', 'siswas', 'catatan', 'canEdit'));
     }
 
     public function catatanStore(Request $request): RedirectResponse
@@ -375,6 +397,12 @@ class RaporDataController extends Controller
 
         if ($this->isKonteksBerubah($request, $kelas, $tahunId, $semester)) {
             return $this->konteksBerubahResponse();
+        }
+
+        if (app(KunciRaporService::class)->terkunci((int) $kelas->id, (int) $tahunId, (string) $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __(KunciRaporService::PESAN_TERKUNCI)])
+                ->withInput();
         }
 
         $waliId = $kelas->guru_id;

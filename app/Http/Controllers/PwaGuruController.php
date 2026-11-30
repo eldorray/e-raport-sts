@@ -11,6 +11,7 @@ use App\Models\Penilaian;
 use App\Models\Siswa;
 use App\Models\TahfidzPenilaian;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -115,6 +116,7 @@ class PwaGuruController extends Controller
             ->keyBy('siswa_id');
 
         $user = $request->user();
+        $kunciRapor = app(KunciRaporService::class)->kunci((int) $mengajar->kelas_id, (int) $konteks['tahunId'], $konteks['semester']);
 
         return view('guru.pwa.nilai-form', [
             'mengajar' => $mengajar->load(['kelas', 'mataPelajaran']),
@@ -123,7 +125,8 @@ class PwaGuruController extends Controller
             'bobotSumatif' => (float) ($user->bobot_sumatif ?? config('rapor.bobot_sumatif', 50)),
             'bobotSts' => (float) ($user->bobot_sts ?? config('rapor.bobot_sts', 50)),
             'materiTp' => $nilaiBySiswa->first()?->materi_tp,
-            'canEdit' => (bool) $konteks['tahunAjaran']?->is_active,
+            'canEdit' => (bool) $konteks['tahunAjaran']?->is_active && $kunciRapor === null,
+            'kunciRapor' => $kunciRapor,
         ] + $konteks);
     }
 
@@ -195,6 +198,7 @@ class PwaGuruController extends Controller
             'nilaiBySiswa' => $nilaiBySiswa,
             'tersedia' => $tersedia,
             'canEdit' => (bool) $konteks['tahunAjaran']?->is_active,
+            'siswaTerkunci' => app(KunciRaporService::class)->siswaTerkunci($nilaiBySiswa->keys(), $konteks['tahunId'], $konteks['semester']),
         ] + $konteks);
     }
 

@@ -10,6 +10,7 @@ use App\Models\Penilaian;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Services\GradeDescriptorService;
+use App\Services\KunciRaporService;
 use App\Services\PenyimpananNilaiService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Query\JoinClause;
@@ -28,7 +29,10 @@ use Illuminate\View\View;
  */
 class KoreksiNilaiController extends Controller
 {
-    public function __construct(private readonly PenyimpananNilaiService $penyimpanan) {}
+    public function __construct(
+        private readonly PenyimpananNilaiService $penyimpanan,
+        private readonly KunciRaporService $kunciRapor,
+    ) {}
 
     /**
      * Daftar kelas pada tahun ajaran terpilih beserta jadwal mengajar dan progres nilainya.
@@ -48,6 +52,12 @@ class KoreksiNilaiController extends Controller
             : new EloquentCollection;
 
         $kelasTampil = $kelasFilter ? $semuaKelas->where('id', $kelasFilter)->values() : $semuaKelas;
+
+        $kelasTerkunci = $this->kunciRapor->kelasTerkunci(
+            $kelasTampil->pluck('id'),
+            $tahunAjaran?->id,
+            $tahunAjaran ? (string) (session('selected_semester') ?: $tahunAjaran->semester) : null,
+        );
 
         $mengajarPerKelas = $kelasTampil->isEmpty()
             ? collect()
@@ -70,6 +80,7 @@ class KoreksiNilaiController extends Controller
             'kelasFilter' => $kelasFilter,
             'mengajarPerKelas' => $mengajarPerKelas,
             'lengkapPerMengajar' => $lengkapPerMengajar,
+            'kelasTerkunci' => $kelasTerkunci,
         ]);
     }
 
@@ -84,7 +95,9 @@ class KoreksiNilaiController extends Controller
         $mengajar->load(['kelas', 'mataPelajaran', 'tahunAjaran', 'guru.user']);
 
         $semester = $this->penyimpanan->semesterMengajar($mengajar);
-        $bobot = $this->penyimpanan->bobotGuru($mengajar->guru?->user);
+        $bobot = $this->penyimpanan->bobotKoreksi($mengajar);
+
+        $kunciRapor = $this->kunciRapor->kunci((int) $mengajar->kelas_id, (int) $mengajar->tahun_ajaran_id, $semester);
 
         $siswas = Siswa::where('kelas_id', $mengajar->kelas_id)
             ->orderBy('nama')
@@ -111,7 +124,8 @@ class KoreksiNilaiController extends Controller
             'bobotSts' => $bobot['sts'],
             'bobotValid' => $this->penyimpanan->bobotValid($bobot['sumatif'], $bobot['sts']),
             'tahunDitutup' => $mengajar->tahunAjaran?->is_active !== true,
-            'bisaSimpan' => $mengajar->guru_id !== null && $semester !== null,
+            'bisaSimpan' => $mengajar->guru_id !== null && $semester !== null && $kunciRapor === null,
+            'kunciRapor' => $kunciRapor,
             'gradeService' => new GradeDescriptorService,
         ]);
     }
@@ -145,13 +159,19 @@ class KoreksiNilaiController extends Controller
                 ->withInput();
         }
 
+        if ($this->kunciRapor->terkunci((int) $mengajar->kelas_id, (int) $mengajar->tahun_ajaran_id, $semester)) {
+            return back()
+                ->withErrors(['kunci_rapor' => __('Rapor kelas ini sudah dikunci (final). Buka kunci rapor kelas ini terlebih dahulu bila nilainya perlu dikoreksi.')])
+                ->withInput();
+        }
+
         $validated = $request->validate($this->penyimpanan->aturanValidasi());
 
-        $bobot = $this->penyimpanan->bobotGuru($mengajar->guru?->user);
+        $bobot = $this->penyimpanan->bobotKoreksi($mengajar);
 
         if (! $this->penyimpanan->bobotValid($bobot['sumatif'], $bobot['sts'])) {
             return back()
-                ->withErrors(['bobot_sumatif' => __('Total bobot penilaian guru pengampu belum 100%. Minta guru memperbaiki bobotnya terlebih dahulu.')])
+                ->withErrors(['bobot_sumatif' => __('Total bobot penilaian jadwal ini belum 100%. Minta guru memperbaiki bobotnya terlebih dahulu.')])
                 ->withInput();
         }
 

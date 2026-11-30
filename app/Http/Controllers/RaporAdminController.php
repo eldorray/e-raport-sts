@@ -11,6 +11,8 @@ use App\Models\PrintSetting;
 use App\Models\SchoolProfile;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
+use App\Services\PenyimpananNilaiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -90,6 +92,9 @@ class RaporAdminController extends Controller
 
         $siswas = $this->getSiswasByFilter($tingkat, $kelasId, $guru);
 
+        // [fitur:kunci-rapor] Status kunci rapor kelas terpilih
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelasId ? (int) $kelasId : null, $tahunId ? (int) $tahunId : null, $semester);
+
         return view('rapor.index', [
             'siswas' => $siswas,
             'kelasList' => $kelasList,
@@ -100,6 +105,7 @@ class RaporAdminController extends Controller
             'semester' => $semester,
             'role' => $role,
             'isGuru' => $role === self::USER_ROLE_GURU,
+            'kunciRapor' => $kunciRapor,
         ]);
     }
 
@@ -308,6 +314,10 @@ class RaporAdminController extends Controller
             ->where('tahun_ajaran_id', $tahunId)
             ->when($semester, fn ($q) => $q->where('semester', $semester))
             ->get()
+            // Bila ada beberapa baris (sisa pergantian guru), pilih dengan
+            // aturan yang sama seperti cetak rapor agar angkanya selalu cocok.
+            ->sortByDesc(fn (Penilaian $p): array => Penilaian::prioritasCetak($p))
+            ->unique(fn (Penilaian $p) => $p->siswa_id.'-'.$p->mengajar_id)
             ->keyBy(fn (Penilaian $p) => $p->siswa_id.'-'.$p->mengajar_id);
 
         foreach ($siswas as $siswa) {
@@ -345,9 +355,10 @@ class RaporAdminController extends Controller
             return null;
         }
 
-        $guruUser = $mengajar->guru?->user;
-        $bobotSumatif = $guruUser?->bobot_sumatif ?? (float) config('rapor.bobot_sumatif', 50);
-        $bobotSts = $guruUser?->bobot_sts ?? (float) config('rapor.bobot_sts', 50);
+        // Bobot snapshot milik jadwal (sama dengan cetak rapor), bukan bobot terkini akun guru
+        $bobot = app(PenyimpananNilaiService::class)->bobotMengajar($mengajar);
+        $bobotSumatif = $bobot['sumatif'];
+        $bobotSts = $bobot['sts'];
 
         if (abs(($bobotSumatif + $bobotSts) - self::TOTAL_BOBOT) > self::BOBOT_TOLERANCE) {
             return null;

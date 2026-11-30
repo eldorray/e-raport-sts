@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PenyimpananNilaiService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,6 +55,15 @@ class Mengajar extends Model
         static::creating(function ($model) {
             if (empty($model->uuid)) {
                 $model->uuid = Str::uuid()->toString();
+            }
+        });
+
+        // Guru pengampu diganti (dari form edit, simpan massal, atau salin
+        // jadwal): guru baru melanjutkan baris nilai yang sudah ada, bukan
+        // membuat baris kedua yang membuat rapor dan ledger berbeda angka.
+        static::updated(function (Mengajar $model): void {
+            if ($model->wasChanged('guru_id') && $model->guru_id !== null) {
+                app(PenyimpananNilaiService::class)->pindahkanKeGuruPengampu($model);
             }
         });
     }

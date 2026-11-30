@@ -57,6 +57,9 @@
         </div>
     @endif
 
+    <x-kunci-rapor-banner :kunci="$kunciRapor"
+        :pesan="__('Nilai tidak bisa dikoreksi selama rapor terkunci. Buka kunci dari halaman Cetak Rapor bila perlu.')" />
+
     @if ($tahunDitutup)
         <div
             class="mb-4 flex items-start gap-2 bg-amber-50 p-4 text-sm font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 rounded-2xl">
