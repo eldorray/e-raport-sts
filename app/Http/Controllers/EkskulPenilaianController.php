@@ -43,12 +43,9 @@ class EkskulPenilaianController extends Controller
             abort(403, __('Anda tidak memiliki akses ke penilaian ekskul ini.'));
         }
 
-        $existing = EkskulPenilaian::where('ekskul_id', $ekskul->id)
-            ->where('guru_id', $guru->id)
-            ->when($tahunId, fn ($q) => $q->where('tahun_ajaran_id', $tahunId))
-            ->when($semester, fn ($q) => $q->where('semester', $semester))
-            ->get()
-            ->keyBy('siswa_id');
+        // Peserta milik ekskul, bukan milik pembina: pembina baru tetap melihat
+        // peserta dan nilai yang diisi pembina sebelumnya.
+        $existing = $this->barisPeserta($ekskul, $guru, $tahunId, $semester);
 
         $selectedIds = $existing->keys();
 
@@ -135,12 +132,14 @@ class EkskulPenilaianController extends Controller
 
             DB::transaction(function () use ($data, $ekskul, $guru, $tahunId, $semester) {
                 foreach ($data['siswa_ids'] as $siswaId) {
+                    // Siswa yang sudah jadi peserta (dari pembina mana pun) tidak ditambah lagi
                     EkskulPenilaian::firstOrCreate([
                         'ekskul_id' => $ekskul->id,
-                        'guru_id' => $guru->id,
                         'siswa_id' => $siswaId,
                         'tahun_ajaran_id' => $tahunId,
                         'semester' => $semester,
+                    ], [
+                        'guru_id' => $guru->id,
                     ]);
                 }
             });
@@ -158,7 +157,6 @@ class EkskulPenilaianController extends Controller
             }
 
             EkskulPenilaian::where('ekskul_id', $ekskul->id)
-                ->where('guru_id', $guru->id)
                 ->where('tahun_ajaran_id', $tahunId)
                 ->where('semester', $semester)
                 ->where('siswa_id', $data['siswa_id'])
@@ -177,33 +175,22 @@ class EkskulPenilaianController extends Controller
         $nilaiPayload = $validated['nilai'] ?? [];
         $catatanPayload = $validated['catatan'] ?? [];
         // Hanya terima nilai/catatan untuk siswa yang sudah menjadi peserta ekskul ini
-        $pesertaIds = EkskulPenilaian::where('ekskul_id', $ekskul->id)
-            ->where('guru_id', $guru->id)
-            ->where('tahun_ajaran_id', $tahunId)
-            ->where('semester', $semester)
-            ->pluck('siswa_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $peserta = $this->barisPeserta($ekskul, $guru, (int) $tahunId, (string) $semester);
 
         $siswaIds = array_values(array_filter(
             array_unique(array_merge(array_keys($nilaiPayload), array_keys($catatanPayload))),
-            fn ($siswaId) => in_array((int) $siswaId, $pesertaIds, true)
+            fn ($siswaId) => $peserta->has((int) $siswaId)
         ));
 
         // Siswa dari kelas yang rapornya sudah dikunci dilewati (ekskul lintas kelas)
         $terkunci = $kunciRapor->siswaTerkunci($siswaIds, (int) $tahunId, (string) $semester);
-        $siswaIds = array_values(array_filter($siswaIds, fn ($siswaId) => ! $terkunci->contains((int) $siswaId)));
+        $peserta = $peserta->filter(
+            fn (EkskulPenilaian $baris, int $siswaId): bool => in_array($siswaId, array_map('intval', $siswaIds), true)
+                && ! $terkunci->contains($siswaId)
+        );
 
-        DB::transaction(function () use ($siswaIds, $nilaiPayload, $catatanPayload, $ekskul, $guru, $tahunId, $semester) {
-            foreach ($siswaIds as $siswaId) {
-                $record = EkskulPenilaian::firstOrNew([
-                    'ekskul_id' => $ekskul->id,
-                    'guru_id' => $guru->id,
-                    'siswa_id' => $siswaId,
-                    'tahun_ajaran_id' => $tahunId,
-                    'semester' => $semester,
-                ]);
-
+        DB::transaction(function () use ($peserta, $nilaiPayload, $catatanPayload) {
+            foreach ($peserta as $siswaId => $record) {
                 if (array_key_exists($siswaId, $nilaiPayload)) {
                     $record->nilai = $nilaiPayload[$siswaId] !== null ? (float) $nilaiPayload[$siswaId] : null;
                 }
@@ -227,5 +214,30 @@ class EkskulPenilaianController extends Controller
         return $jumlah > 0
             ? ' '.__(':jumlah siswa dilewati karena rapor kelasnya sudah dikunci.', ['jumlah' => $jumlah])
             : '';
+    }
+
+    /**
+     * Baris nilai peserta sebuah ekskul, satu per siswa (siswa_id => baris).
+     *
+     * Baris tidak lagi dikunci dengan pembina. Bila data lama masih punya dua
+     * baris untuk siswa yang sama (sisa pergantian pembina), pilih milik
+     * pembina saat ini, lalu yang berisi nilai/catatan, lalu yang terbaru.
+     *
+     * @return \Illuminate\Support\Collection<int, EkskulPenilaian>
+     */
+    private function barisPeserta(Ekskul $ekskul, Guru $guru, ?int $tahunId, ?string $semester): \Illuminate\Support\Collection
+    {
+        return EkskulPenilaian::where('ekskul_id', $ekskul->id)
+            ->when($tahunId, fn ($q) => $q->where('tahun_ajaran_id', $tahunId))
+            ->when($semester, fn ($q) => $q->where('semester', $semester))
+            ->get()
+            ->sortByDesc(fn (EkskulPenilaian $e): array => [
+                (int) ((int) $e->guru_id === (int) $guru->id),
+                (int) ($e->nilai !== null) + (int) (trim((string) $e->catatan) !== ''),
+                $e->updated_at?->getTimestamp() ?? 0,
+                (int) $e->id,
+            ])
+            ->unique('siswa_id')
+            ->keyBy('siswa_id');
     }
 }

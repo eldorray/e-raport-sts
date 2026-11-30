@@ -95,7 +95,7 @@ class KoreksiNilaiController extends Controller
         $mengajar->load(['kelas', 'mataPelajaran', 'tahunAjaran', 'guru.user']);
 
         $semester = $this->penyimpanan->semesterMengajar($mengajar);
-        $bobot = $this->penyimpanan->bobotGuru($mengajar->guru?->user);
+        $bobot = $this->penyimpanan->bobotKoreksi($mengajar);
 
         $kunciRapor = $this->kunciRapor->kunci((int) $mengajar->kelas_id, (int) $mengajar->tahun_ajaran_id, $semester);
 
@@ -167,11 +167,11 @@ class KoreksiNilaiController extends Controller
 
         $validated = $request->validate($this->penyimpanan->aturanValidasi());
 
-        $bobot = $this->penyimpanan->bobotGuru($mengajar->guru?->user);
+        $bobot = $this->penyimpanan->bobotKoreksi($mengajar);
 
         if (! $this->penyimpanan->bobotValid($bobot['sumatif'], $bobot['sts'])) {
             return back()
-                ->withErrors(['bobot_sumatif' => __('Total bobot penilaian guru pengampu belum 100%. Minta guru memperbaiki bobotnya terlebih dahulu.')])
+                ->withErrors(['bobot_sumatif' => __('Total bobot penilaian jadwal ini belum 100%. Minta guru memperbaiki bobotnya terlebih dahulu.')])
                 ->withInput();
         }
 
