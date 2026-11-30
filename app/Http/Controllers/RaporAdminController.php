@@ -10,6 +10,7 @@ use App\Models\PrintSetting;
 use App\Models\SchoolProfile;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\KunciRaporService;
 use App\Services\PenyimpananNilaiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -88,6 +89,9 @@ class RaporAdminController extends Controller
 
         $siswas = $this->getSiswasByFilter($tingkat, $kelasId, $guru);
 
+        // [fitur:kunci-rapor] Status kunci rapor kelas terpilih
+        $kunciRapor = app(KunciRaporService::class)->kunci($kelasId ? (int) $kelasId : null, $tahunId ? (int) $tahunId : null, $semester);
+
         return view('rapor.index', [
             'siswas' => $siswas,
             'kelasList' => $kelasList,
@@ -98,6 +102,7 @@ class RaporAdminController extends Controller
             'semester' => $semester,
             'role' => $role,
             'isGuru' => $role === self::USER_ROLE_GURU,
+            'kunciRapor' => $kunciRapor,
         ]);
     }
 

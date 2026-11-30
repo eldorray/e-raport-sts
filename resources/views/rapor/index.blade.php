@@ -9,14 +9,46 @@
             <h1 class="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-zinc-900 max-md:text-2xl dark:text-zinc-50">Cetak Rapor Siswa</h1>
         </div>
         @if ($kelasCetak)
-            <a href="{{ route('rapor.print-kelas', $kelasCetak) }}" target="_blank" rel="noopener"
-                class="tombol tombol-aksen gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
-                <i class="fas fa-print text-xs"></i> {{ __('Cetak rapor satu kelas') }} ({{ $kelasCetak->nama }})
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                {{-- [fitur:kunci-rapor] Kunci: admin & wali kelas; buka kunci: admin saja --}}
+                @if ($kunciRapor)
+                    @if (! ($isGuru ?? false))
+                        <form method="POST" action="{{ route('rapor.kunci.destroy', $kelasCetak) }}"
+                            onsubmit="return confirm(@js(__('Buka kunci rapor :kelas? Guru dan wali kelas bisa mengubah nilai dan data rapor kelas ini lagi.', ['kelas' => $kelasCetak->nama])))">
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="semester" value="{{ $semester }}">
+                            <button type="submit" class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                                <i class="fas fa-lock-open text-xs" aria-hidden="true"></i> {{ __('Buka kunci rapor') }}
+                            </button>
+                        </form>
+                    @endif
+                @elseif ($semester)
+                    <form method="POST" action="{{ route('rapor.kunci.store', $kelasCetak) }}"
+                        onsubmit="return confirm(@js(__('Kunci rapor :kelas sebagai final? Setelah dikunci, nilai mapel, ekskul, tahfidz, absen, prestasi, dan catatan wali kelas ini tidak bisa diubah sampai admin membuka kuncinya.', ['kelas' => $kelasCetak->nama])))">
+                        @csrf
+                        <input type="hidden" name="semester" value="{{ $semester }}">
+                        <button type="submit" class="tombol tombol-netral gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                            <i class="fas fa-lock text-xs" aria-hidden="true"></i> {{ __('Kunci rapor (final)') }}
+                        </button>
+                    </form>
+                @endif
+                <a href="{{ route('rapor.print-kelas', $kelasCetak) }}" target="_blank" rel="noopener"
+                    class="tombol tombol-aksen gap-2 px-4 py-2 text-sm font-semibold max-md:min-h-11">
+                    <i class="fas fa-print text-xs"></i> {{ __('Cetak rapor satu kelas') }} ({{ $kelasCetak->nama }})
+                </a>
+            </div>
         @elseif (! ($isGuru ?? false) && $kelasList->isNotEmpty())
             <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ __('Pilih kelas untuk mencetak rapor seluruh siswanya sekaligus.') }}</p>
         @endif
     </div>
+
+    @if ($kelasCetak)
+        <x-kunci-rapor-banner :kunci="$kunciRapor ?? null"
+            :pesan="($isGuru ?? false)
+                ? __('Nilai dan data rapor kelas ini tidak bisa diubah. Minta admin membuka kunci bila ada yang perlu diubah.')
+                : __('Nilai dan data rapor kelas ini tidak bisa diubah oleh siapa pun sampai kuncinya dibuka.')" />
+    @endif
 
     <div class="mb-4 grid gap-3 max-md:grid-cols-2 md:grid-cols-2 lg:grid-cols-4">
         <div class="flex min-w-0 flex-col gap-1">

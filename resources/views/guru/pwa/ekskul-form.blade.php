@@ -99,7 +99,7 @@
                                         data-nilai="ekskul" name="nilai[{{ $siswa->id }}]"
                                         value="{{ old('nilai.'.$siswa->id, $baris?->nilai !== null ? rtrim(rtrim(number_format((float) $baris->nilai, 2, '.', ''), '0'), '.') : '') }}"
                                         @blur="normalisasi($event)" @keydown.enter.prevent="kolomBerikut($event)"
-                                        @disabled(! $canEdit) placeholder="—"
+                                        @disabled(! $canEdit || ($siswaTerkunci ?? collect())->contains($siswa->id)) placeholder="—"
                                         class="h-12 w-20 rounded-2xl border border-slate-200 bg-slate-50 text-center text-lg font-bold tabular-nums outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:focus:bg-slate-900" />
                                 </label>
                             </div>
@@ -121,7 +121,7 @@
                             </div>
 
                             <div x-cloak x-show="catatanTerbuka[{{ $siswa->id }}]" x-transition class="mt-2">
-                                <textarea name="catatan[{{ $siswa->id }}]" rows="2" maxlength="255" @disabled(! $canEdit)
+                                <textarea name="catatan[{{ $siswa->id }}]" rows="2" maxlength="255" @disabled(! $canEdit || ($siswaTerkunci ?? collect())->contains($siswa->id))
                                     placeholder="{{ __('Catatan pembina, mis. sangat aktif') }}"
                                     class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-950">{{ old('catatan.'.$siswa->id, $baris?->catatan) }}</textarea>
                             </div>

@@ -13,6 +13,13 @@
         </div>
     </div>
 
+    @if (($siswaTerkunci ?? collect())->isNotEmpty())
+        <div class="mb-4 flex items-start gap-2 rounded-2xl bg-sky-50 p-4 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-100" role="status">
+            <i class="fas fa-lock mt-0.5" aria-hidden="true"></i>
+            <span>{{ __(':jumlah peserta berasal dari kelas yang rapornya sudah dikunci (final). Nilai mereka hanya bisa dilihat.', ['jumlah' => $siswaTerkunci->count()]) }}</span>
+        </div>
+    @endif
+
     @if (!$canEdit)
         <div class="mb-4 bg-amber-50 p-4 dark:bg-amber-900/30 rounded-2xl">
             <div class="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300">
@@ -75,7 +82,7 @@
                                     class="mb-1 block text-xs font-medium text-zinc-600 md:hidden dark:text-zinc-400">Nilai</label>
                                 <input type="number" id="nilai_{{ $siswa->id }}" name="nilai[{{ $siswa->id }}]" min="0" max="100"
                                     step="0.01" value="{{ old('nilai.' . $siswa->id, $record?->nilai) }}"
-                                    @disabled(!$canEdit)
+                                    @disabled(! $canEdit || ($siswaTerkunci ?? collect())->contains($siswa->id))
                                     class="isian w-28 px-2 py-1 text-sm max-md:h-11 max-md:w-full max-md:rounded-lg max-md:px-3 max-md:text-base">
                             </td>
                             <td class="px-3 py-3 max-md:p-0">
@@ -98,7 +105,7 @@
                                 <label for="catatan_{{ $siswa->id }}"
                                     class="mb-1 block text-xs font-medium text-zinc-600 md:hidden dark:text-zinc-400">Catatan</label>
                                 <input type="text" id="catatan_{{ $siswa->id }}" name="catatan[{{ $siswa->id }}]"
-                                    value="{{ old('catatan.' . $siswa->id, $record?->catatan) }}" @disabled(!$canEdit)
+                                    value="{{ old('catatan.' . $siswa->id, $record?->catatan) }}" @disabled(! $canEdit || ($siswaTerkunci ?? collect())->contains($siswa->id))
                                     class="isian w-full px-2 py-1 text-sm max-md:h-11 max-md:rounded-lg max-md:px-3 max-md:text-base">
                             </td>
                             <td
