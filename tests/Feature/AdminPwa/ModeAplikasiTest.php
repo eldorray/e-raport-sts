@@ -85,6 +85,26 @@ it('menampilkan halaman web guru dalam bingkai aplikasi beserta menu Wali bila w
         ->assertSee(route('guru.pwa.wali'), false);
 });
 
+it('menyediakan tombol kembali ke mode desktop di header mode HP guru', function () {
+    $guru = Guru::factory()->create(['is_active' => true]);
+    Kelas::create(['nama' => '5A', 'tingkat' => '5', 'tahun_ajaran_id' => $this->tahun->id, 'guru_id' => $guru->id]);
+
+    $this->actingAs(User::findOrFail($guru->user_id))->withSession($this->sesi)
+        ->get(route('guru.pwa.beranda'))
+        ->assertOk()
+        ->assertSee('Kembali ke mode desktop')
+        ->assertSee(route('app.versi-web'), false);
+
+    $this->get(route('rapor.absen'))->assertOk()->assertSee(route('app.versi-web'), false);
+
+    $this->get(route('app.versi-web'))->assertRedirect(route('dashboard'));
+
+    $this->get(route('rapor.absen'))
+        ->assertOk()
+        ->assertSee(PENANDA_SIDEBAR_WEB, false)
+        ->assertDontSee(route('app.versi-web'), false);
+});
+
 it('menampilkan pesan warning dan success di bingkai aplikasi', function () {
     $this->actingAs($this->admin)->withSession($this->sesi + ['mode_aplikasi' => true, 'warning' => 'Ada kelas yang dilewati.', 'success' => 'Data tersimpan.'])
         ->get(route('kelas.index'))

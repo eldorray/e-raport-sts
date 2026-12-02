@@ -230,6 +230,15 @@
                     </div>
                 @endif
 
+                @auth
+                    {{-- Keluar dari mode HP: kembali ke tampilan desktop (rute app.versi-web) --}}
+                    <a href="{{ route('app.versi-web') }}" aria-label="{{ __('Kembali ke mode desktop') }}"
+                        title="{{ __('Kembali ke mode desktop') }}"
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-slate-600 transition hover:bg-slate-100 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800">
+                        <i class="fas fa-desktop text-lg"></i>
+                    </a>
+                @endauth
+
                 <button type="button" @click="putarTema()" x-cloak
                     :aria-label="tema === 'dark' ? '{{ __('Ganti ke tema terang') }}' : '{{ __('Ganti ke tema gelap') }}'"
                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-slate-600 transition hover:bg-slate-100 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800">
