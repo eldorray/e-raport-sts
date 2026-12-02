@@ -84,8 +84,7 @@
                     <table class="tabel min-w-full text-sm max-md:block">
                         <thead class="max-md:hidden">
                             <tr>
-                                <th class="px-4 py-3">Mata
-                                    Pelajaran</th>
+                                <th class="px-4 py-3">Indikator</th>
                                 <th class="px-4 py-3 text-center w-32">
                                     Predikat</th>
                                 <th class="px-4 py-3">Deskripsi

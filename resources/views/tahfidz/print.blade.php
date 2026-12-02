@@ -296,7 +296,7 @@
             <thead>
                 <tr>
                     <th rowspan="2" style="width: 30px;">No</th>
-                    <th rowspan="2" style="width: 150px;">Mata Pelajaran</th>
+                    <th rowspan="2" style="width: 150px;">Indikator</th>
                     <th colspan="2">Pengetahuan</th>
                 </tr>
                 <tr>
