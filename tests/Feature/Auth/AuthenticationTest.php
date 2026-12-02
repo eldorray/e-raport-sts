@@ -9,6 +9,11 @@ test('login screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
+// Layout login tidak memuat app.js, jadi skrip pencarian dropdown harus disertakan sendiri.
+test('halaman login memuat skrip pencarian dropdown', function () {
+    $this->get('/login')->assertOk()->assertSee('dropdown-cari', false);
+});
+
 test('users can authenticate using the login screen', function () {
     $user = User::factory()->create();
     $tahun = TahunAjaran::create([

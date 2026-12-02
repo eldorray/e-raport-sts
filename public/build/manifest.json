@@ -16,14 +16,23 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-kVSBHKvM.css",
+    "file": "assets/app-CX-PWbDy.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-B-NQKKS3.js",
+    "file": "assets/app-BBuBNtyS.js",
     "name": "app",
     "src": "resources/js/app.js",
+    "isEntry": true,
+    "imports": [
+      "resources/js/dropdown-cari.js"
+    ]
+  },
+  "resources/js/dropdown-cari.js": {
+    "file": "assets/dropdown-cari-rvx6Fom1.js",
+    "name": "dropdown-cari",
+    "src": "resources/js/dropdown-cari.js",
     "isEntry": true
   }
 }

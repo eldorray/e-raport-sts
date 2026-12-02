@@ -241,6 +241,56 @@ html.dark[data-warna-font] body {
         @apply bg-rose-100 text-rose-800 focus-visible:ring-rose-500/30 dark:bg-rose-900/40 dark:text-rose-300;
     }
 
+    /* Panel pencarian dropdown (resources/js/dropdown-cari.js); posisinya diatur lewat JS */
+    .cari-dropdown {
+        @apply fixed z-[1000] flex max-h-80 flex-col overflow-hidden rounded-2xl bg-white text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-white/10;
+    }
+
+    .cari-dropdown[hidden],
+    .cari-dropdown [hidden] {
+        display: none;
+    }
+
+    /* 16px di HP supaya iOS tidak memperbesar halaman saat kotak cari difokuskan */
+    .cari-dropdown input {
+        @apply m-2 h-10 shrink-0 rounded-xl border-0 bg-zinc-100 px-3 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-accent max-sm:text-base dark:bg-zinc-700 dark:text-zinc-100 dark:placeholder:text-zinc-400;
+    }
+
+    .cari-dropdown [role="listbox"] {
+        @apply overflow-y-auto overscroll-contain px-2 pb-2;
+    }
+
+    .cari-dropdown [role="option"] {
+        @apply cursor-pointer rounded-lg px-3 py-2 max-sm:py-3;
+    }
+
+    .cari-dropdown [role="option"].aktif {
+        @apply bg-zinc-100 dark:bg-zinc-700;
+    }
+
+    .cari-dropdown [role="option"][aria-selected="true"] {
+        @apply font-semibold text-accent dark:text-blue-400;
+    }
+
+    .cari-dropdown [role="option"][aria-disabled="true"] {
+        @apply cursor-not-allowed opacity-50;
+    }
+
+    .cari-dropdown .kosong {
+        @apply px-5 pb-4 pt-1 text-zinc-500 dark:text-zinc-400;
+    }
+
+    /* Layar sempit: menempel di atas layar agar tidak tertutup keyboard, dengan latar gelap */
+    @media (max-width: 639px) {
+        .cari-dropdown {
+            top: max(12px, env(safe-area-inset-top));
+            right: 12px;
+            left: 12px;
+            max-height: 55dvh;
+            box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+        }
+    }
+
     /* Tombol aksi kecil di baris tabel */
     .pil-aksi {
         @apply inline-flex h-[30px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-[10px] bg-zinc-100 px-3 text-xs font-semibold text-zinc-900 transition duration-200 hover:opacity-80 active:scale-[0.97] dark:bg-zinc-700 dark:text-zinc-100;
